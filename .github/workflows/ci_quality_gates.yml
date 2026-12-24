@@ -1,0 +1,46 @@
+name: CI Quality Gates
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+
+jobs:
+  code-and-config-gates:
+    name: Code & Config Gates
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Gate 1 - Validacao de sintaxe Python (py_compile)
+        run: |
+          python - << 'PYEOF'
+          import pathlib, py_compile, sys
+
+          py_files = list(pathlib.Path("src").rglob("*.py")) + list(pathlib.Path("tests").rglob("*.py"))
+          errors = []
+          for f in py_files:
+              try:
+                  py_compile.compile(str(f), doraise=True)
+              except py_compile.PyCompileError as e:
+                  errors.append(str(e))
+
+          if errors:
+              print("FALHA NO GATE DE SINTAXE:")
+              for e in errors:
+                  print(e)
+              sys.exit(1)
+
+          print(f"OK: Sintaxe valida em {len(py_files)} arquivo(s).")
+          PYEOF
+
+      - name: Gate 2 - Parametrizacao de catalog_destino
+        run: python tests/check_config_parametrization.py
